@@ -4,11 +4,170 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>test</title>
+    <style>
+        /* ===== 返り点モーダル：iOS のリキッドグラス風 ===== */
+
+        /* モーダルの後ろ（本文）を暗くして、ぼかす */
+        #kaeriDlg::backdrop {
+            background: rgba(20, 24, 40, 0.25);
+            backdrop-filter: blur(6px);
+        }
+
+        /* ガラスの板 */
+        #kaeriDlg {
+            width: min(560px, 92vw);
+            padding: 22px 24px 20px;
+            border: 1px solid rgba(255, 255, 255, 0.55);
+            border-radius: 28px;
+            color: #1c1c1e;
+            font-family: -apple-system, "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", sans-serif;
+            /* 半透明の白 ＋ 後ろをぼかす ＝ すりガラス */
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.25));
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            /* 外側の影と、ガラスのふちの光 */
+            box-shadow:
+                0 20px 50px rgba(0, 0, 0, 0.18),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+        }
+        /* 中身の並び順：字 → ボタン → 読む順 → 送り仮名の欄 → 反映・キャンセル（右下） */
+        #kaeriDlg[open] { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+        #kaeriDlg > div, #kaeriDlg > p { flex-basis: 100%; margin: 0; }
+        #kaeriDlg > #dlgChars { flex: 0 0 auto; margin: 0 auto 6px; }   /* 字の欄だけは幅を中身に合わせて、真ん中に */
+        #kaeriDlg > p:last-of-type { order: 1; }          /* 送り仮名の欄 */
+        #dlgCancel { order: 2; }
+        #dlgApply  { order: 3; }
+
+        /* 開くときに、少し大きくなりながら出てくる */
+        #kaeriDlg[open] { animation: glassIn 0.28s cubic-bezier(.2, .9, .3, 1.2); }
+        @keyframes glassIn {
+            from { opacity: 0; transform: scale(0.94); }
+            to   { opacity: 1; transform: scale(1); }
+        }
+
+        /* 選んだ字：本文と同じく縦書きで並べる */
+        #dlgChars {
+            writing-mode: vertical-rl;
+            display: flex;
+            flex-wrap: wrap;                  /* 字が多いときは、左の列へ折り返す */
+            gap: 10px 26px;
+            min-height: 120px;
+            max-height: 260px;
+            margin: 0 auto 16px;
+            padding: 16px 28px;
+            width: fit-content;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.45);
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
+            font-size: 30px;
+            font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+        }
+        #dlgChars > span {
+            position: relative;               /* 返り点・送り仮名の位置の基準 */
+            padding: 4px 2px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        #dlgChars > span:hover { background: rgba(255, 255, 255, 0.6); }
+        #dlgChars > span.cur {                /* 今選んでいる字 */
+            background: rgba(0, 122, 255, 0.16);
+            box-shadow: inset 0 0 0 2px rgba(0, 122, 255, 0.55);
+        }
+        /* 返り点：字の左下 */
+        #dlgChars .mk, #dlgChars .ok, #dlgChars .ol {
+            position: absolute;
+            font-size: 12px;
+            line-height: 1;
+            white-space: nowrap;              /* 「クンゾ」などを1列の縦に並べる */
+            font-family: "Yu Gothic", sans-serif;
+        }
+        #dlgChars .mk { left: -12px; bottom: 0;  color: #d70015; }
+        /* 送り仮名：字の右下 */
+        #dlgChars .ok { right: -14px; top: 55%; color: #0062cc; }
+        /* 左の送り仮名（再読文字）：字の左、返り点の上 */
+        #dlgChars .ol { left: -12px; top: 10%;  color: #8e44ad; }
+
+        /* 返り点のボタン：ガラスの丸いつぶ */
+        #dlgButtons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 14px;
+        }
+        #kaeriDlg button {
+            min-width: 44px;
+            height: 40px;
+            padding: 0 12px;
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            border-radius: 999px;
+            font: inherit;
+            font-size: 16px;
+            color: #1c1c1e;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.35));
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), inset 0 1px 0 #fff;
+            cursor: pointer;
+            transition: transform 0.12s, background 0.15s;
+        }
+        #kaeriDlg button:hover  { background: rgba(255, 255, 255, 0.9); }
+        #kaeriDlg button:active { transform: scale(0.94); }
+        #kaeriDlg button:focus-visible { outline: 3px solid rgba(0, 122, 255, 0.5); outline-offset: 2px; }
+
+        /* 読む順 */
+        #kaeriDlg p { margin: 10px 0; font-size: 15px; }
+        #dlgReading {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.5);
+            font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+            font-size: 18px;
+        }
+
+        /* 送り仮名の入力欄 */
+        #kaeriDlg label { display: inline-flex; align-items: center; gap: 6px; margin: 4px 12px 4px 0; }
+        #kaeriDlg input {
+            height: 36px;
+            padding: 0 12px;
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            border-radius: 12px;
+            font-size: 16px;
+            background: rgba(255, 255, 255, 0.55);
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+        #kaeriDlg input:focus { outline: none; box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.35); }
+
+        /* 反映（青）とキャンセル */
+        #dlgApply {
+            color: #fff !important;
+            border-color: rgba(255, 255, 255, 0.4) !important;
+            background: linear-gradient(180deg, #3a9bff, #007aff) !important;
+            box-shadow: 0 4px 14px rgba(0, 122, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+        }
+
+        /* ダークモードのときは、黒いガラスにする */
+        @media (prefers-color-scheme: dark) {
+            #kaeriDlg {
+                color: #f2f2f7;
+                border-color: rgba(255, 255, 255, 0.18);
+                background: linear-gradient(135deg, rgba(60, 60, 70, 0.55), rgba(30, 30, 40, 0.35));
+            }
+            #dlgChars, #dlgReading, #kaeriDlg input { background: rgba(255, 255, 255, 0.1); color: #f2f2f7; }
+            #kaeriDlg button { color: #f2f2f7; background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.2); box-shadow: none; }
+            #dlgChars .mk { color: #ff6961; }
+            #dlgChars .ok { color: #64b5ff; }
+            #dlgChars .ol { color: #d7a5f5; }
+        }
+    </style>
 </head>
 <body>
     <!-- ファイルを入れるインプット -->
     <input type="file" id="fileInput" accept=".docx">
     <button id="saveBtn">docxで保存</button>
+ 
+    <div id="adjBar"></div>
     <p id="msg"></p>
     <ol id="list"></ol>
 
@@ -21,10 +180,721 @@
         <p>読む順：<span id="dlgReading"></span></p>    <!-- 書き下しの順番 -->
         <button id="dlgApply">反映</button>
         <button id="dlgCancel">キャンセル</button>
+        <p>
+            <label>送り仮名 <input id="dlgOkuri" size="6"></label>
+            <label>左の送り仮名（再読文字） <input id="dlgLeft" size="4"></label>
+            <span>送り仮名の位置 <button id="dlgUp">↑</button> <span id="dlgShift">0pt</span> <button id="dlgDown">↓</button></span>
+        </p>
     </dialog>
+
+    
     
 </body>
     <script>
+        // ===== 100パターンの位置（KAERI・BOX・KAERI_VIEW・BOX_VIEW を100セット） =====
+        // No. は kaeriten_test_100_v2.docx のページ番号と同じ。Word で確かめてずれていたら、その No. の数字を直す
+        const PRESETS = [
+            { no: 1, paper: 'A4', ori: '横', grid: 'default', size: 10.5, chars: null, lines: null,
+            margin: { top: '標準', bottom: '狭い', left: '標準', right: '広い' },
+            charPt: 10.5, linePt: null, lineMul: 1, lineExact: null, adv: 10.5,
+            KAERI: { right: 6.17, down: 4.65 },
+            BOX: { kaeriten: { h: 6.17, v: 4.65 }, okuri: { h: 23.67, v: 7.65 }, 'okuri-left': { h: 7.17, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 2, paper: 'A4', ori: '横', grid: 'lines', size: 10.5, chars: null, lines: 20,
+            margin: { top: '狭い', bottom: '標準', left: '広い', right: '標準' },
+            charPt: 10.5, linePt: 32.15, lineMul: 1, lineExact: null, adv: 10.5,
+            KAERI: { right: 13.32, down: 4.65 },
+            BOX: { kaeriten: { h: 13.32, v: 4.65 }, okuri: { h: 30.82, v: 7.65 }, 'okuri-left': { h: 14.32, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 3, paper: 'A4', ori: '横', grid: 'linesAndChars', size: 10.5, chars: 20, lines: 15,
+            margin: { top: '広い', bottom: '広い', left: '狭い', right: '狭い' },
+            charPt: 18.43, linePt: 51.35, lineMul: 1, lineExact: null, adv: 18.43,
+            KAERI: { right: 22.93, down: 8.61 },
+            BOX: { kaeriten: { h: 22.93, v: 8.61 }, okuri: { h: 40.42, v: 11.61 }, 'okuri-left': { h: 23.93, v: 11.61 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 4, paper: 'A4', ori: '横', grid: 'snapToChars', size: 10.5, chars: 20, lines: 20,
+            margin: { top: '広い', bottom: '狭い', left: '狭い', right: '標準' },
+            charPt: 22.29, linePt: 36.05, lineMul: 1, lineExact: null, adv: 22.29,
+            KAERI: { right: 15.27, down: 10.55 },
+            BOX: { kaeriten: { h: 15.27, v: 10.55 }, okuri: { h: 32.77, v: 13.55 }, 'okuri-left': { h: 16.27, v: 13.55 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 5, paper: 'A4', ori: '横', grid: 'default', size: 12, chars: null, lines: null,
+            margin: { top: '狭い', bottom: '広い', left: '標準', right: '狭い' },
+            charPt: 12, linePt: null, lineMul: 1, lineExact: null, adv: 12,
+            KAERI: { right: 6.7, down: 4.65 },
+            BOX: { kaeriten: { h: 6.7, v: 4.65 }, okuri: { h: 25.7, v: 7.65 }, 'okuri-left': { h: 7.7, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 6, paper: 'A4', ori: '横', grid: 'lines', size: 12, chars: null, lines: 30,
+            margin: { top: '標準', bottom: '標準', left: '狭い', right: '広い' },
+            charPt: 12, linePt: 23.1, lineMul: 1, lineExact: null, adv: 12,
+            KAERI: { right: 8.05, down: 4.65 },
+            BOX: { kaeriten: { h: 8.05, v: 4.65 }, okuri: { h: 27.05, v: 7.65 }, 'okuri-left': { h: 9.05, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 7, paper: 'A4', ori: '横', grid: 'linesAndChars', size: 12, chars: 40, lines: 15,
+            margin: { top: '広い', bottom: '狭い', left: '広い', right: '広い' },
+            charPt: 11.15, linePt: 41.0, lineMul: 1, lineExact: null, adv: 22.29,
+            KAERI: { right: 17, down: 9.8 },
+            BOX: { kaeriten: { h: 17, v: 9.8 }, okuri: { h: 36, v: 12.8 }, 'okuri-left': { h: 18, v: 12.8 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 8, paper: 'A4', ori: '横', grid: 'snapToChars', size: 12, chars: 20, lines: 10,
+            margin: { top: '標準', bottom: '広い', left: '広い', right: '標準' },
+            charPt: 19.13, linePt: 64.35, lineMul: 1, lineExact: null, adv: 19.13,
+            KAERI: { right: 28.67, down: 8.22 },
+            BOX: { kaeriten: { h: 28.67, v: 8.22 }, okuri: { h: 47.67, v: 11.22 }, 'okuri-left': { h: 29.67, v: 11.22 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 9, paper: 'A4', ori: '横', grid: 'default', size: 14, chars: null, lines: null,
+            margin: { top: '広い', bottom: '標準', left: '標準', right: '標準' },
+            charPt: 14, linePt: null, lineMul: 1, lineExact: null, adv: 14,
+            KAERI: { right: 7.4, down: 4.65 },
+            BOX: { kaeriten: { h: 7.4, v: 4.65 }, okuri: { h: 28.4, v: 7.65 }, 'okuri-left': { h: 8.4, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 10, paper: 'A4', ori: '横', grid: 'lines', size: 14, chars: null, lines: 20,
+            margin: { top: '狭い', bottom: '狭い', left: '広い', right: '狭い' },
+            charPt: 14, linePt: 34.6, lineMul: 1, lineExact: null, adv: 14,
+            KAERI: { right: 12.8, down: 4.65 },
+            BOX: { kaeriten: { h: 12.8, v: 4.65 }, okuri: { h: 33.8, v: 7.65 }, 'okuri-left': { h: 13.8, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 11, paper: 'A4', ori: '横', grid: 'linesAndChars', size: 14, chars: 30, lines: 30,
+            margin: { top: '狭い', bottom: '広い', left: '狭い', right: '広い' },
+            charPt: 14.86, linePt: 23.1, lineMul: 1, lineExact: null, adv: 14.86,
+            KAERI: { right: 18.6, down: 5.08 },
+            BOX: { kaeriten: { h: 18.6, v: 5.08 }, okuri: { h: 39.6, v: 8.08 }, 'okuri-left': { h: 19.6, v: 8.08 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 12, paper: 'A4', ori: '横', grid: 'snapToChars', size: 14, chars: 20, lines: 20,
+            margin: { top: '標準', bottom: '標準', left: '標準', right: '狭い' },
+            charPt: 20.55, linePt: 36.05, lineMul: 1, lineExact: null, adv: 20.55,
+            KAERI: { right: 13.52, down: 7.93 },
+            BOX: { kaeriten: { h: 13.52, v: 7.93 }, okuri: { h: 34.52, v: 10.93 }, 'okuri-left': { h: 14.52, v: 10.93 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 13, paper: 'A4', ori: '横', grid: 'default', size: 16, chars: null, lines: null,
+            margin: { top: '広い', bottom: '標準', left: '広い', right: '狭い' },
+            charPt: 16, linePt: null, lineMul: 1, lineExact: null, adv: 16,
+            KAERI: { right: 8.1, down: 4.65 },
+            BOX: { kaeriten: { h: 8.1, v: 4.65 }, okuri: { h: 31.1, v: 7.65 }, 'okuri-left': { h: 9.1, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 14, paper: 'A4', ori: '横', grid: 'lines', size: 16, chars: null, lines: 20,
+            margin: { top: '標準', bottom: '広い', left: '標準', right: '標準' },
+            charPt: 16, linePt: 33.6, lineMul: 1, lineExact: null, adv: 16,
+            KAERI: { right: 11.3, down: 4.65 },
+            BOX: { kaeriten: { h: 11.3, v: 4.65 }, okuri: { h: 34.3, v: 7.65 }, 'okuri-left': { h: 12.3, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 15, paper: 'A4', ori: '横', grid: 'linesAndChars', size: 16, chars: 30, lines: 30,
+            margin: { top: '狭い', bottom: '狭い', left: '狭い', right: '標準' },
+            charPt: 17.44, linePt: 24.05, lineMul: 1, lineExact: null, adv: 17.44,
+            KAERI: { right: 18.55, down: 5.37 },
+            BOX: { kaeriten: { h: 18.55, v: 5.37 }, okuri: { h: 41.55, v: 8.37 }, 'okuri-left': { h: 19.55, v: 8.37 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 16, paper: 'A4', ori: '横', grid: 'snapToChars', size: 16, chars: 20, lines: 10,
+            margin: { top: '狭い', bottom: '標準', left: '標準', right: '広い' },
+            charPt: 23.71, linePt: 64.35, lineMul: 1, lineExact: null, adv: 23.71,
+            KAERI: { right: 26.67, down: 8.51 },
+            BOX: { kaeriten: { h: 26.67, v: 8.51 }, okuri: { h: 49.67, v: 11.51 }, 'okuri-left': { h: 27.67, v: 11.51 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 17, paper: 'A4', ori: '横', grid: 'default', size: 20, chars: null, lines: null,
+            margin: { top: '標準', bottom: '狭い', left: '狭い', right: '狭い' },
+            charPt: 20, linePt: null, lineMul: 1, lineExact: null, adv: 20,
+            KAERI: { right: 9.5, down: 4.65 },
+            BOX: { kaeriten: { h: 9.5, v: 4.65 }, okuri: { h: 36.5, v: 7.65 }, 'okuri-left': { h: 10.5, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 18, paper: 'A4', ori: '横', grid: 'lines', size: 20, chars: null, lines: 15,
+            margin: { top: '広い', bottom: '広い', left: '広い', right: '広い' },
+            charPt: 20, linePt: 41.0, lineMul: 1, lineExact: null, adv: 20,
+            KAERI: { right: 13, down: 4.65 },
+            BOX: { kaeriten: { h: 13, v: 4.65 }, okuri: { h: 40, v: 7.65 }, 'okuri-left': { h: 14, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 19, paper: 'A4', ori: '横', grid: 'linesAndChars', size: 20, chars: 40, lines: 20,
+            margin: { top: '狭い', bottom: '標準', left: '標準', right: '標準' },
+            charPt: 11.86, linePt: 33.6, lineMul: 1, lineExact: null, adv: 23.71,
+            KAERI: { right: 26.1, down: 6.51 },
+            BOX: { kaeriten: { h: 26.1, v: 6.51 }, okuri: { h: 53.1, v: 9.51 }, 'okuri-left': { h: 27.1, v: 9.51 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 20, paper: 'A4', ori: '横', grid: 'snapToChars', size: 20, chars: 20, lines: 20,
+            margin: { top: '標準', bottom: '広い', left: '広い', right: '狭い' },
+            charPt: 19.13, linePt: 34.6, lineMul: 1, lineExact: null, adv: 38.27,
+            KAERI: { right: 9.8, down: 13.78 },
+            BOX: { kaeriten: { h: 9.8, v: 13.78 }, okuri: { h: 36.8, v: 16.78 }, 'okuri-left': { h: 10.8, v: 16.78 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 21, paper: 'B5', ori: '横', grid: 'default', size: 10.5, chars: null, lines: null,
+            margin: { top: '狭い', bottom: '広い', left: '広い', right: '広い' },
+            charPt: 10.5, linePt: null, lineMul: 1, lineExact: null, adv: 10.5,
+            KAERI: { right: 6.17, down: 4.65 },
+            BOX: { kaeriten: { h: 6.17, v: 4.65 }, okuri: { h: 23.67, v: 7.65 }, 'okuri-left': { h: 7.17, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 22, paper: 'B5', ori: '横', grid: 'lines', size: 10.5, chars: null, lines: 30,
+            margin: { top: '広い', bottom: '狭い', left: '標準', right: '狭い' },
+            charPt: 10.5, linePt: 20.25, lineMul: 1, lineExact: null, adv: 10.5,
+            KAERI: { right: 7.38, down: 4.65 },
+            BOX: { kaeriten: { h: 7.38, v: 4.65 }, okuri: { h: 24.88, v: 7.65 }, 'okuri-left': { h: 8.38, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 23, paper: 'B5', ori: '横', grid: 'linesAndChars', size: 10.5, chars: 40, lines: 20,
+            margin: { top: '標準', bottom: '標準', left: '狭い', right: '標準' },
+            charPt: 8.29, linePt: 30.4, lineMul: 1, lineExact: null, adv: 16.58,
+            KAERI: { right: 12.45, down: 7.69 },
+            BOX: { kaeriten: { h: 12.45, v: 7.69 }, okuri: { h: 29.95, v: 10.69 }, 'okuri-left': { h: 13.45, v: 10.69 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 24, paper: 'B5', ori: '横', grid: 'snapToChars', size: 10.5, chars: 20, lines: 10,
+            margin: { top: '広い', bottom: '標準', left: '狭い', right: '広い' },
+            charPt: 15.88, linePt: 57.9, lineMul: 1, lineExact: null, adv: 15.88,
+            KAERI: { right: 26.2, down: 7.34 },
+            BOX: { kaeriten: { h: 26.2, v: 7.34 }, okuri: { h: 43.7, v: 10.34 }, 'okuri-left': { h: 27.2, v: 10.34 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 25, paper: 'B5', ori: '横', grid: 'default', size: 12, chars: null, lines: null,
+            margin: { top: '狭い', bottom: '狭い', left: '広い', right: '標準' },
+            charPt: 12, linePt: null, lineMul: 1, lineExact: null, adv: 12,
+            KAERI: { right: 6.7, down: 4.65 },
+            BOX: { kaeriten: { h: 6.7, v: 4.65 }, okuri: { h: 25.7, v: 7.65 }, 'okuri-left': { h: 7.7, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 26, paper: 'B5', ori: '横', grid: 'lines', size: 12, chars: null, lines: 15,
+            margin: { top: '広い', bottom: '広い', left: '標準', right: '狭い' },
+            charPt: 12, linePt: 40.5, lineMul: 1, lineExact: null, adv: 12,
+            KAERI: { right: 16.75, down: 4.65 },
+            BOX: { kaeriten: { h: 16.75, v: 4.65 }, okuri: { h: 35.75, v: 7.65 }, 'okuri-left': { h: 17.75, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 27, paper: 'B5', ori: '横', grid: 'linesAndChars', size: 12, chars: 30, lines: 20,
+            margin: { top: '標準', bottom: '狭い', left: '標準', right: '広い' },
+            charPt: 12.69, linePt: 26.5, lineMul: 1, lineExact: null, adv: 12.69,
+            KAERI: { right: 9.75, down: 4.99 },
+            BOX: { kaeriten: { h: 9.75, v: 4.99 }, okuri: { h: 28.75, v: 7.99 }, 'okuri-left': { h: 10.75, v: 7.99 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 28, paper: 'B5', ori: '横', grid: 'snapToChars', size: 12, chars: 20, lines: 20,
+            margin: { top: '狭い', bottom: '標準', left: '狭い', right: '狭い' },
+            charPt: 19.75, linePt: 32.85, lineMul: 1, lineExact: null, adv: 19.75,
+            KAERI: { right: 12.93, down: 8.52 },
+            BOX: { kaeriten: { h: 12.93, v: 8.52 }, okuri: { h: 31.93, v: 11.52 }, 'okuri-left': { h: 13.93, v: 11.52 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 29, paper: 'B5', ori: '横', grid: 'default', size: 14, chars: null, lines: null,
+            margin: { top: '標準', bottom: '広い', left: '狭い', right: '標準' },
+            charPt: 14, linePt: null, lineMul: 1, lineExact: null, adv: 14,
+            KAERI: { right: 7.4, down: 4.65 },
+            BOX: { kaeriten: { h: 7.4, v: 4.65 }, okuri: { h: 28.4, v: 7.65 }, 'okuri-left': { h: 8.4, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 30, paper: 'B5', ori: '横', grid: 'lines', size: 14, chars: null, lines: 15,
+            margin: { top: '標準', bottom: '標準', left: '広い', right: '広い' },
+            charPt: 14, linePt: 33.45, lineMul: 1, lineExact: null, adv: 14,
+            KAERI: { right: 12.23, down: 4.65 },
+            BOX: { kaeriten: { h: 12.23, v: 4.65 }, okuri: { h: 33.23, v: 7.65 }, 'okuri-left': { h: 13.23, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 31, paper: 'B5', ori: '横', grid: 'linesAndChars', size: 14, chars: 20, lines: 30,
+            margin: { top: '広い', bottom: '狭い', left: '広い', right: '狭い' },
+            charPt: 18.33, linePt: 19.3, lineMul: 1, lineExact: null, adv: 18.33,
+            KAERI: { right: 14.8, down: 6.81 },
+            BOX: { kaeriten: { h: 14.8, v: 6.81 }, okuri: { h: 35.8, v: 9.81 }, 'okuri-left': { h: 15.8, v: 9.81 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 32, paper: 'B5', ori: '横', grid: 'snapToChars', size: 14, chars: 20, lines: 10,
+            margin: { top: '広い', bottom: '広い', left: '標準', right: '標準' },
+            charPt: 14.46, linePt: 55.85, lineMul: 1, lineExact: null, adv: 14.46,
+            KAERI: { right: 23.43, down: 4.88 },
+            BOX: { kaeriten: { h: 23.43, v: 4.88 }, okuri: { h: 44.42, v: 7.88 }, 'okuri-left': { h: 24.43, v: 7.88 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 33, paper: 'B5', ori: '横', grid: 'default', size: 16, chars: null, lines: null,
+            margin: { top: '狭い', bottom: '広い', left: '狭い', right: '広い' },
+            charPt: 16, linePt: null, lineMul: 1, lineExact: null, adv: 16,
+            KAERI: { right: 8.1, down: 4.65 },
+            BOX: { kaeriten: { h: 8.1, v: 4.65 }, okuri: { h: 31.1, v: 7.65 }, 'okuri-left': { h: 9.1, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 34, paper: 'B5', ori: '横', grid: 'lines', size: 16, chars: null, lines: 15,
+            margin: { top: '標準', bottom: '狭い', left: '狭い', right: '狭い' },
+            charPt: 16, linePt: 43.75, lineMul: 1, lineExact: null, adv: 16,
+            KAERI: { right: 16.38, down: 4.65 },
+            BOX: { kaeriten: { h: 16.38, v: 4.65 }, okuri: { h: 39.38, v: 7.65 }, 'okuri-left': { h: 17.38, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 35, paper: 'B5', ori: '横', grid: 'linesAndChars', size: 16, chars: 40, lines: 30,
+            margin: { top: '広い', bottom: '標準', left: '広い', right: '標準' },
+            charPt: 7.94, linePt: 17.65, lineMul: 1, lineExact: null, adv: 23.81,
+            KAERI: { right: 12.15, down: 8.56 },
+            BOX: { kaeriten: { h: 12.15, v: 8.56 }, okuri: { h: 35.15, v: 11.56 }, 'okuri-left': { h: 13.15, v: 11.56 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 36, paper: 'B5', ori: '横', grid: 'snapToChars', size: 16, chars: 20, lines: 20,
+            margin: { top: '狭い', bottom: '狭い', left: '標準', right: '広い' },
+            charPt: 22.2, linePt: 26.5, lineMul: 1, lineExact: null, adv: 22.2,
+            KAERI: { right: 21, down: 7.75 },
+            BOX: { kaeriten: { h: 21, v: 7.75 }, okuri: { h: 44, v: 10.75 }, 'okuri-left': { h: 22, v: 10.75 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 37, paper: 'B5', ori: '横', grid: 'default', size: 20, chars: null, lines: null,
+            margin: { top: '狭い', bottom: '標準', left: '標準', right: '狭い' },
+            charPt: 20, linePt: null, lineMul: 1, lineExact: null, adv: 20,
+            KAERI: { right: 9.5, down: 4.65 },
+            BOX: { kaeriten: { h: 9.5, v: 4.65 }, okuri: { h: 36.5, v: 7.65 }, 'okuri-left': { h: 10.5, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 38, paper: 'B5', ori: '横', grid: 'lines', size: 20, chars: null, lines: 20,
+            margin: { top: '広い', bottom: '狭い', left: '狭い', right: '標準' },
+            charPt: 20, linePt: 30.4, lineMul: 1, lineExact: null, adv: 20,
+            KAERI: { right: 22.9, down: 4.65 },
+            BOX: { kaeriten: { h: 22.9, v: 4.65 }, okuri: { h: 49.9, v: 7.65 }, 'okuri-left': { h: 23.9, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 39, paper: 'B5', ori: '横', grid: 'linesAndChars', size: 20, chars: 30, lines: 30,
+            margin: { top: '標準', bottom: '広い', left: '広い', right: '広い' },
+            charPt: 10.11, linePt: 16.75, lineMul: 1, lineExact: null, adv: 20.22,
+            KAERI: { right: 17.62, down: 4.76 },
+            BOX: { kaeriten: { h: 17.62, v: 4.76 }, okuri: { h: 44.62, v: 7.76 }, 'okuri-left': { h: 18.62, v: 7.76 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 40, paper: 'B5', ori: '横', grid: 'snapToChars', size: 20, chars: 20, lines: 10,
+            margin: { top: '狭い', bottom: '狭い', left: '広い', right: '標準' },
+            charPt: 22.2, linePt: 53.0, lineMul: 1, lineExact: null, adv: 22.2,
+            KAERI: { right: 19, down: 5.75 },
+            BOX: { kaeriten: { h: 19, v: 5.75 }, okuri: { h: 46, v: 8.75 }, 'okuri-left': { h: 20, v: 8.75 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 41, paper: 'A4', ori: '縦', grid: 'default', size: 10.5, chars: null, lines: null,
+            margin: { top: '標準', bottom: '標準', left: '広い', right: '狭い' },
+            charPt: 10.5, linePt: null, lineMul: 1, lineExact: null, adv: 10.5,
+            KAERI: { right: 6.17, down: 4.65 },
+            BOX: { kaeriten: { h: 6.17, v: 4.65 }, okuri: { h: 23.67, v: 7.65 }, 'okuri-left': { h: 7.17, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 42, paper: 'A4', ori: '縦', grid: 'lines', size: 10.5, chars: null, lines: 30,
+            margin: { top: '狭い', bottom: '広い', left: '標準', right: '標準' },
+            charPt: 10.5, linePt: 14.15, lineMul: 1, lineExact: null, adv: 10.5,
+            KAERI: { right: 11.4, down: 4.65 },
+            BOX: { kaeriten: { h: 11.4, v: 4.65 }, okuri: { h: 28.9, v: 7.65 }, 'okuri-left': { h: 12.4, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 43, paper: 'A4', ori: '縦', grid: 'linesAndChars', size: 10.5, chars: 30, lines: 15,
+            margin: { top: '広い', bottom: '狭い', left: '狭い', right: '広い' },
+            charPt: 23.08, linePt: 29.75, lineMul: 1, lineExact: null, adv: 23.08,
+            KAERI: { right: 12.12, down: 10.94 },
+            BOX: { kaeriten: { h: 12.12, v: 10.94 }, okuri: { h: 29.62, v: 13.94 }, 'okuri-left': { h: 13.12, v: 13.94 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 44, paper: 'A4', ori: '縦', grid: 'snapToChars', size: 10.5, chars: 20, lines: 20,
+            margin: { top: '狭い', bottom: '広い', left: '狭い', right: '狭い' },
+            charPt: 34.62, linePt: 26.15, lineMul: 1, lineExact: null, adv: 34.62,
+            KAERI: { right: 10.32, down: 16.71 },
+            BOX: { kaeriten: { h: 10.32, v: 16.71 }, okuri: { h: 27.82, v: 19.71 }, 'okuri-left': { h: 11.32, v: 19.71 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 45, paper: 'A4', ori: '縦', grid: 'default', size: 12, chars: null, lines: null,
+            margin: { top: '広い', bottom: '標準', left: '狭い', right: '広い' },
+            charPt: 12, linePt: null, lineMul: 1, lineExact: null, adv: 12,
+            KAERI: { right: 6.7, down: 4.65 },
+            BOX: { kaeriten: { h: 6.7, v: 4.65 }, okuri: { h: 25.7, v: 7.65 }, 'okuri-left': { h: 7.7, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 46, paper: 'A4', ori: '縦', grid: 'lines', size: 12, chars: null, lines: 20,
+            margin: { top: '標準', bottom: '狭い', left: '標準', right: '標準' },
+            charPt: 12, linePt: 21.25, lineMul: 1, lineExact: null, adv: 12,
+            KAERI: { right: 7.12, down: 4.65 },
+            BOX: { kaeriten: { h: 7.12, v: 4.65 }, okuri: { h: 26.12, v: 7.65 }, 'okuri-left': { h: 8.12, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 47, paper: 'A4', ori: '縦', grid: 'linesAndChars', size: 12, chars: 20, lines: 30,
+            margin: { top: '狭い', bottom: '標準', left: '広い', right: '狭い' },
+            charPt: 36.04, linePt: 14.85, lineMul: 1, lineExact: null, adv: 36.04,
+            KAERI: { right: 11.35, down: 16.67 },
+            BOX: { kaeriten: { h: 11.35, v: 16.67 }, okuri: { h: 30.35, v: 19.67 }, 'okuri-left': { h: 12.35, v: 19.67 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 48, paper: 'A4', ori: '縦', grid: 'snapToChars', size: 12, chars: 20, lines: 10,
+            margin: { top: '広い', bottom: '広い', left: '標準', right: '広い' },
+            charPt: 30.75, linePt: 39.7, lineMul: 1, lineExact: null, adv: 30.75,
+            KAERI: { right: 16.35, down: 14.03 },
+            BOX: { kaeriten: { h: 16.35, v: 14.03 }, okuri: { h: 35.35, v: 17.03 }, 'okuri-left': { h: 17.35, v: 17.03 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 49, paper: 'A4', ori: '縦', grid: 'default', size: 14, chars: null, lines: null,
+            margin: { top: '標準', bottom: '狭い', left: '広い', right: '広い' },
+            charPt: 14, linePt: null, lineMul: 1, lineExact: null, adv: 14,
+            KAERI: { right: 7.4, down: 4.65 },
+            BOX: { kaeriten: { h: 7.4, v: 4.65 }, okuri: { h: 28.4, v: 7.65 }, 'okuri-left': { h: 8.4, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 50, paper: 'A4', ori: '縦', grid: 'lines', size: 14, chars: null, lines: 20,
+            margin: { top: '狭い', bottom: '標準', left: '狭い', right: '標準' },
+            charPt: 14, linePt: 23.7, lineMul: 1, lineExact: null, adv: 14,
+            KAERI: { right: 7.35, down: 4.65 },
+            BOX: { kaeriten: { h: 7.35, v: 4.65 }, okuri: { h: 28.35, v: 7.65 }, 'okuri-left': { h: 8.35, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 51, paper: 'A4', ori: '縦', grid: 'linesAndChars', size: 14, chars: 40, lines: 15,
+            margin: { top: '標準', bottom: '広い', left: '標準', right: '狭い' },
+            charPt: 15.73, linePt: 31.6, lineMul: 1, lineExact: null, adv: 15.73,
+            KAERI: { right: 11.3, down: 5.52 },
+            BOX: { kaeriten: { h: 11.3, v: 5.52 }, okuri: { h: 32.3, v: 8.52 }, 'okuri-left': { h: 12.3, v: 8.52 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 52, paper: 'A4', ori: '縦', grid: 'snapToChars', size: 14, chars: 20, lines: 20,
+            margin: { top: '広い', bottom: '狭い', left: '広い', right: '標準' },
+            charPt: 34.62, linePt: 19.85, lineMul: 1, lineExact: null, adv: 34.62,
+            KAERI: { right: 15.35, down: 14.96 },
+            BOX: { kaeriten: { h: 15.35, v: 14.96 }, okuri: { h: 36.35, v: 17.96 }, 'okuri-left': { h: 16.35, v: 17.96 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 53, paper: 'A4', ori: '縦', grid: 'default', size: 16, chars: null, lines: null,
+            margin: { top: '広い', bottom: '広い', left: '広い', right: '標準' },
+            charPt: 16, linePt: null, lineMul: 1, lineExact: null, adv: 16,
+            KAERI: { right: 8.1, down: 4.65 },
+            BOX: { kaeriten: { h: 8.1, v: 4.65 }, okuri: { h: 31.1, v: 7.65 }, 'okuri-left': { h: 9.1, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 54, paper: 'A4', ori: '縦', grid: 'lines', size: 16, chars: null, lines: 15,
+            margin: { top: '標準', bottom: '標準', left: '標準', right: '広い' },
+            charPt: 16, linePt: 26.45, lineMul: 1, lineExact: null, adv: 16,
+            KAERI: { right: 20.95, down: 4.65 },
+            BOX: { kaeriten: { h: 20.95, v: 4.65 }, okuri: { h: 43.95, v: 7.65 }, 'okuri-left': { h: 21.95, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 55, paper: 'A4', ori: '縦', grid: 'linesAndChars', size: 16, chars: 20, lines: 20,
+            margin: { top: '標準', bottom: '広い', left: '狭い', right: '狭い' },
+            charPt: 31.46, linePt: 26.15, lineMul: 1, lineExact: null, adv: 31.46,
+            KAERI: { right: 20.65, down: 12.38 },
+            BOX: { kaeriten: { h: 20.65, v: 12.38 }, okuri: { h: 43.65, v: 15.38 }, 'okuri-left': { h: 21.65, v: 15.38 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 56, paper: 'A4', ori: '縦', grid: 'snapToChars', size: 16, chars: 20, lines: 10,
+            margin: { top: '狭い', bottom: '狭い', left: '標準', right: '狭い' },
+            charPt: 38.5, linePt: 47.4, lineMul: 1, lineExact: null, adv: 38.5,
+            KAERI: { right: 18.2, down: 15.9 },
+            BOX: { kaeriten: { h: 18.2, v: 15.9 }, okuri: { h: 41.2, v: 18.9 }, 'okuri-left': { h: 19.2, v: 18.9 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 57, paper: 'A4', ori: '縦', grid: 'default', size: 20, chars: null, lines: null,
+            margin: { top: '広い', bottom: '標準', left: '標準', right: '広い' },
+            charPt: 20, linePt: null, lineMul: 1, lineExact: null, adv: 20,
+            KAERI: { right: 9.5, down: 4.65 },
+            BOX: { kaeriten: { h: 9.5, v: 4.65 }, okuri: { h: 36.5, v: 7.65 }, 'okuri-left': { h: 10.5, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 58, paper: 'A4', ori: '縦', grid: 'lines', size: 20, chars: null, lines: 30,
+            margin: { top: '狭い', bottom: '広い', left: '狭い', right: '広い' },
+            charPt: 20, linePt: 14.85, lineMul: 1, lineExact: null, adv: 20,
+            KAERI: { right: 14.77, down: 4.65 },
+            BOX: { kaeriten: { h: 14.77, v: 4.65 }, okuri: { h: 41.77, v: 7.65 }, 'okuri-left': { h: 15.77, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 59, paper: 'A4', ori: '縦', grid: 'linesAndChars', size: 20, chars: 30, lines: 15,
+            margin: { top: '標準', bottom: '狭い', left: '標準', right: '標準' },
+            charPt: 23.55, linePt: 28.35, lineMul: 1, lineExact: null, adv: 23.55,
+            KAERI: { right: 20.85, down: 6.43 },
+            BOX: { kaeriten: { h: 20.85, v: 6.43 }, okuri: { h: 47.85, v: 9.43 }, 'okuri-left': { h: 21.85, v: 9.43 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 60, paper: 'A4', ori: '縦', grid: 'snapToChars', size: 20, chars: 20, lines: 20,
+            margin: { top: '広い', bottom: '標準', left: '狭い', right: '狭い' },
+            charPt: 32.17, linePt: 26.15, lineMul: 1, lineExact: null, adv: 32.17,
+            KAERI: { right: 18.65, down: 10.74 },
+            BOX: { kaeriten: { h: 18.65, v: 10.74 }, okuri: { h: 45.65, v: 13.74 }, 'okuri-left': { h: 19.65, v: 13.74 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 61, paper: 'B5', ori: '縦', grid: 'default', size: 10.5, chars: null, lines: null,
+            margin: { top: '標準', bottom: '標準', left: '広い', right: '標準' },
+            charPt: 10.5, linePt: null, lineMul: 1, lineExact: null, adv: 10.5,
+            KAERI: { right: 6.17, down: 4.65 },
+            BOX: { kaeriten: { h: 6.17, v: 4.65 }, okuri: { h: 23.67, v: 7.65 }, 'okuri-left': { h: 7.17, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 62, paper: 'B5', ori: '縦', grid: 'lines', size: 10.5, chars: null, lines: 15,
+            margin: { top: '広い', bottom: '狭い', left: '標準', right: '狭い' },
+            charPt: 10.5, linePt: 26.35, lineMul: 1, lineExact: null, adv: 10.5,
+            KAERI: { right: 10.43, down: 4.65 },
+            BOX: { kaeriten: { h: 10.43, v: 4.65 }, okuri: { h: 27.93, v: 7.65 }, 'okuri-left': { h: 11.43, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 63, paper: 'B5', ori: '縦', grid: 'linesAndChars', size: 10.5, chars: 20, lines: 20,
+            margin: { top: '狭い', bottom: '広い', left: '狭い', right: '広い' },
+            charPt: 28.96, linePt: 18.35, lineMul: 1, lineExact: null, adv: 28.96,
+            KAERI: { right: 6.43, down: 13.88 },
+            BOX: { kaeriten: { h: 6.43, v: 13.88 }, okuri: { h: 23.93, v: 16.88 }, 'okuri-left': { h: 7.43, v: 16.88 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 64, paper: 'B5', ori: '縦', grid: 'snapToChars', size: 10.5, chars: 20, lines: 10,
+            margin: { top: '標準', bottom: '狭い', left: '広い', right: '広い' },
+            charPt: 29.67, linePt: 28.9, lineMul: 1, lineExact: null, adv: 29.67,
+            KAERI: { right: 11.7, down: 14.23 },
+            BOX: { kaeriten: { h: 11.7, v: 14.23 }, okuri: { h: 29.2, v: 17.23 }, 'okuri-left': { h: 12.7, v: 17.23 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 65, paper: 'B5', ori: '縦', grid: 'default', size: 12, chars: null, lines: null,
+            margin: { top: '広い', bottom: '広い', left: '狭い', right: '標準' },
+            charPt: 12, linePt: null, lineMul: 1, lineExact: null, adv: 12,
+            KAERI: { right: 6.7, down: 4.65 },
+            BOX: { kaeriten: { h: 6.7, v: 4.65 }, okuri: { h: 25.7, v: 7.65 }, 'okuri-left': { h: 7.7, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 66, paper: 'B5', ori: '縦', grid: 'lines', size: 12, chars: null, lines: 30,
+            margin: { top: '狭い', bottom: '標準', left: '広い', right: '狭い' },
+            charPt: 12, linePt: 12.2, lineMul: 1, lineExact: null, adv: 12,
+            KAERI: { right: 8.7, down: 4.65 },
+            BOX: { kaeriten: { h: 8.7, v: 4.65 }, okuri: { h: 27.7, v: 7.65 }, 'okuri-left': { h: 9.7, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 67, paper: 'B5', ori: '縦', grid: 'linesAndChars', size: 12, chars: 30, lines: 15,
+            margin: { top: '広い', bottom: '標準', left: '標準', right: '標準' },
+            charPt: 17.67, linePt: 23.05, lineMul: 1, lineExact: null, adv: 17.67,
+            KAERI: { right: 8.03, down: 7.49 },
+            BOX: { kaeriten: { h: 8.03, v: 7.49 }, okuri: { h: 27.02, v: 10.49 }, 'okuri-left': { h: 9.03, v: 10.49 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 68, paper: 'B5', ori: '縦', grid: 'snapToChars', size: 12, chars: 20, lines: 20,
+            margin: { top: '標準', bottom: '狭い', left: '狭い', right: '狭い' },
+            charPt: 29.67, linePt: 22.2, lineMul: 1, lineExact: null, adv: 29.67,
+            KAERI: { right: 7.6, down: 13.48 },
+            BOX: { kaeriten: { h: 7.6, v: 13.48 }, okuri: { h: 26.6, v: 16.48 }, 'okuri-left': { h: 8.6, v: 16.48 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 69, paper: 'B5', ori: '縦', grid: 'default', size: 14, chars: null, lines: null,
+            margin: { top: '狭い', bottom: '狭い', left: '標準', right: '広い' },
+            charPt: 14, linePt: null, lineMul: 1, lineExact: null, adv: 14,
+            KAERI: { right: 7.4, down: 4.65 },
+            BOX: { kaeriten: { h: 7.4, v: 4.65 }, okuri: { h: 28.4, v: 7.65 }, 'okuri-left': { h: 8.4, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 70, paper: 'B5', ori: '縦', grid: 'lines', size: 14, chars: null, lines: 20,
+            margin: { top: '広い', bottom: '広い', left: '広い', right: '広い' },
+            charPt: 14, linePt: 14.45, lineMul: 1, lineExact: null, adv: 14,
+            KAERI: { right: 9.95, down: 4.65 },
+            BOX: { kaeriten: { h: 9.95, v: 4.65 }, okuri: { h: 30.95, v: 7.65 }, 'okuri-left': { h: 10.95, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 71, paper: 'B5', ori: '縦', grid: 'linesAndChars', size: 14, chars: 40, lines: 30,
+            margin: { top: '狭い', bottom: '標準', left: '狭い', right: '標準' },
+            charPt: 15.19, linePt: 13.15, lineMul: 1, lineExact: null, adv: 15.19,
+            KAERI: { right: 8.65, down: 5.24 },
+            BOX: { kaeriten: { h: 8.65, v: 5.24 }, okuri: { h: 29.65, v: 8.24 }, 'okuri-left': { h: 9.65, v: 8.24 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 72, paper: 'B5', ori: '縦', grid: 'snapToChars', size: 14, chars: 20, lines: 10,
+            margin: { top: '標準', bottom: '広い', left: '標準', right: '狭い' },
+            charPt: 25.8, linePt: 39.5, lineMul: 1, lineExact: null, adv: 25.8,
+            KAERI: { right: 15.25, down: 10.55 },
+            BOX: { kaeriten: { h: 15.25, v: 10.55 }, okuri: { h: 36.25, v: 13.55 }, 'okuri-left': { h: 16.25, v: 13.55 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 73, paper: 'B5', ori: '縦', grid: 'default', size: 16, chars: null, lines: null,
+            margin: { top: '広い', bottom: '狭い', left: '狭い', right: '狭い' },
+            charPt: 16, linePt: null, lineMul: 1, lineExact: null, adv: 16,
+            KAERI: { right: 8.1, down: 4.65 },
+            BOX: { kaeriten: { h: 8.1, v: 4.65 }, okuri: { h: 31.1, v: 7.65 }, 'okuri-left': { h: 9.1, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 74, paper: 'B5', ori: '縦', grid: 'lines', size: 16, chars: null, lines: 30,
+            margin: { top: '標準', bottom: '広い', left: '広い', right: '標準' },
+            charPt: 16, linePt: 10.6, lineMul: 1, lineExact: null, adv: 16,
+            KAERI: { right: 10.4, down: 4.65 },
+            BOX: { kaeriten: { h: 10.4, v: 4.65 }, okuri: { h: 33.4, v: 7.65 }, 'okuri-left': { h: 11.4, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 75, paper: 'B5', ori: '縦', grid: 'linesAndChars', size: 16, chars: 40, lines: 15,
+            margin: { top: '広い', bottom: '標準', left: '広い', right: '広い' },
+            charPt: 13.25, linePt: 19.3, lineMul: 1, lineExact: null, adv: 26.51,
+            KAERI: { right: 13.8, down: 9.9 },
+            BOX: { kaeriten: { h: 13.8, v: 9.9 }, okuri: { h: 36.8, v: 12.9 }, 'okuri-left': { h: 14.8, v: 12.9 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 76, paper: 'B5', ori: '縦', grid: 'snapToChars', size: 16, chars: 20, lines: 20,
+            margin: { top: '標準', bottom: '標準', left: '狭い', right: '広い' },
+            charPt: 27.22, linePt: 18.35, lineMul: 1, lineExact: null, adv: 27.22,
+            KAERI: { right: 12.85, down: 10.26 },
+            BOX: { kaeriten: { h: 12.85, v: 10.26 }, okuri: { h: 35.85, v: 13.26 }, 'okuri-left': { h: 13.85, v: 13.26 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 77, paper: 'B5', ori: '縦', grid: 'default', size: 20, chars: null, lines: null,
+            margin: { top: '狭い', bottom: '広い', left: '標準', right: '標準' },
+            charPt: 20, linePt: null, lineMul: 1, lineExact: null, adv: 20,
+            KAERI: { right: 9.5, down: 4.65 },
+            BOX: { kaeriten: { h: 9.5, v: 4.65 }, okuri: { h: 36.5, v: 7.65 }, 'okuri-left': { h: 10.5, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 78, paper: 'B5', ori: '縦', grid: 'lines', size: 20, chars: null, lines: 20,
+            margin: { top: '狭い', bottom: '狭い', left: '広い', right: '狭い' },
+            charPt: 20, linePt: 18.35, lineMul: 1, lineExact: null, adv: 20,
+            KAERI: { right: 10.85, down: 4.65 },
+            BOX: { kaeriten: { h: 10.85, v: 4.65 }, okuri: { h: 37.85, v: 7.65 }, 'okuri-left': { h: 11.85, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 79, paper: 'B5', ori: '縦', grid: 'linesAndChars', size: 20, chars: 20, lines: 30,
+            margin: { top: '標準', bottom: '標準', left: '標準', right: '狭い' },
+            charPt: 27.22, linePt: 13.15, lineMul: 1, lineExact: null, adv: 27.22,
+            KAERI: { right: 12.23, down: 8.26 },
+            BOX: { kaeriten: { h: 12.23, v: 8.26 }, okuri: { h: 39.23, v: 11.26 }, 'okuri-left': { h: 13.23, v: 11.26 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 80, paper: 'B5', ori: '縦', grid: 'snapToChars', size: 20, chars: 20, lines: 10,
+            margin: { top: '広い', bottom: '狭い', left: '狭い', right: '標準' },
+            charPt: 28.96, linePt: 39.5, lineMul: 1, lineExact: null, adv: 28.96,
+            KAERI: { right: 12.25, down: 9.13 },
+            BOX: { kaeriten: { h: 12.25, v: 9.13 }, okuri: { h: 39.25, v: 12.13 }, 'okuri-left': { h: 13.25, v: 12.13 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 81, paper: 'A4', ori: '横', grid: 'linesAndChars', size: 20, chars: 40, lines: 20,
+            margin: { top: '狭い', bottom: '狭い', left: '広い', right: '広い' },
+            charPt: 13.08, linePt: 30.75, lineMul: 1, lineExact: null, adv: 26.17,
+            KAERI: { right: 23.25, down: 7.73 },
+            BOX: { kaeriten: { h: 23.25, v: 7.73 }, okuri: { h: 50.25, v: 10.73 }, 'okuri-left': { h: 24.25, v: 10.73 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 82, paper: 'B5', ori: '横', grid: 'linesAndChars', size: 16, chars: 40, lines: 20,
+            margin: { top: '広い', bottom: '広い', left: '広い', right: '狭い' },
+            charPt: 7.23, linePt: 28.95, lineMul: 1, lineExact: null, adv: 21.69,
+            KAERI: { right: 8.97, down: 7.49 },
+            BOX: { kaeriten: { h: 8.97, v: 7.49 }, okuri: { h: 31.98, v: 10.49 }, 'okuri-left': { h: 9.97, v: 10.49 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 83, paper: 'A4', ori: '縦', grid: 'linesAndChars', size: 20, chars: 50, lines: 20,
+            margin: { top: '標準', bottom: '広い', left: '狭い', right: '標準' },
+            charPt: 12.58, linePt: 23.7, lineMul: 1, lineExact: null, adv: 25.17,
+            KAERI: { right: 16.2, down: 7.23 },
+            BOX: { kaeriten: { h: 16.2, v: 7.23 }, okuri: { h: 43.2, v: 10.23 }, 'okuri-left': { h: 17.2, v: 10.23 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 84, paper: 'B5', ori: '縦', grid: 'linesAndChars', size: 14, chars: 40, lines: 20,
+            margin: { top: '狭い', bottom: '狭い', left: '標準', right: '広い' },
+            charPt: 16.42, linePt: 15.9, lineMul: 1, lineExact: null, adv: 16.42,
+            KAERI: { right: 11.4, down: 5.86 },
+            BOX: { kaeriten: { h: 11.4, v: 5.86 }, okuri: { h: 32.4, v: 8.86 }, 'okuri-left': { h: 12.4, v: 8.86 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 85, paper: 'A4', ori: '縦', grid: 'linesAndChars', size: 20, chars: 80, lines: 20,
+            margin: { top: '狭い', bottom: '標準', left: '広い', right: '狭い' },
+            charPt: 9.01, linePt: 22.3, lineMul: 1, lineExact: null, adv: 27.03,
+            KAERI: { right: 14.8, down: 8.17 },
+            BOX: { kaeriten: { h: 14.8, v: 8.17 }, okuri: { h: 41.8, v: 11.17 }, 'okuri-left': { h: 15.8, v: 11.17 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 86, paper: 'A4', ori: '横', grid: 'snapToChars', size: 20, chars: 20, lines: 20,
+            margin: { top: '広い', bottom: '広い', left: '標準', right: '広い' },
+            charPt: 18.43, linePt: 32.15, lineMul: 1, lineExact: null, adv: 36.85,
+            KAERI: { right: 24.65, down: 13.08 },
+            BOX: { kaeriten: { h: 24.65, v: 13.08 }, okuri: { h: 51.65, v: 16.08 }, 'okuri-left': { h: 25.65, v: 16.08 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -19, okuri: 11, 'okuri-left': -14 } },
+            { no: 87, paper: 'A4', ori: '横', grid: 'linesAndChars', size: 10.5, chars: 40, lines: 30,
+            margin: { top: '標準', bottom: '標準', left: '標準', right: '標準' },
+            charPt: 10.27, linePt: 22.4, lineMul: 1, lineExact: null, adv: 20.55,
+            KAERI: { right: 8.45, down: 9.67 },
+            BOX: { kaeriten: { h: 8.45, v: 9.67 }, okuri: { h: 25.95, v: 12.67 }, 'okuri-left': { h: 9.45, v: 12.67 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 88, paper: 'B5', ori: '縦', grid: 'lines', size: 12, chars: null, lines: 25,
+            margin: { top: '標準', bottom: '標準', left: '狭い', right: '広い' },
+            charPt: 12, linePt: 14.65, lineMul: 1, lineExact: null, adv: 12,
+            KAERI: { right: 11.15, down: 4.65 },
+            BOX: { kaeriten: { h: 11.15, v: 4.65 }, okuri: { h: 30.15, v: 7.65 }, 'okuri-left': { h: 12.15, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 89, paper: 'A4', ori: '横', grid: 'lines', size: 12, chars: null, lines: 20,
+            margin: { top: '狭い', bottom: '狭い', left: '狭い', right: '標準' },
+            charPt: 12, linePt: 36.05, lineMul: 2, lineExact: null, adv: 12,
+            KAERI: { right: 32.55, down: 4.65 },
+            BOX: { kaeriten: { h: 32.55, v: 4.65 }, okuri: { h: 51.55, v: 7.65 }, 'okuri-left': { h: 33.55, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 90, paper: 'A4', ori: '縦', grid: 'default', size: 12, chars: null, lines: null,
+            margin: { top: '標準', bottom: '狭い', left: '広い', right: '標準' },
+            charPt: 12, linePt: null, lineMul: 1, lineExact: 24, adv: 12,
+            KAERI: { right: 8.5, down: 4.65 },
+            BOX: { kaeriten: { h: 8.5, v: 4.65 }, okuri: { h: 27.5, v: 7.65 }, 'okuri-left': { h: 9.5, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 91, paper: 'A4', ori: '横', grid: 'linesAndChars', size: 12, chars: 30, lines: 20,
+            margin: { top: '広い', bottom: '広い', left: '広い', right: '狭い' },
+            charPt: 12.28, linePt: 34.6, lineMul: 1, lineExact: null, adv: 12.28,
+            KAERI: { right: 13.8, down: 4.79 },
+            BOX: { kaeriten: { h: 13.8, v: 4.79 }, okuri: { h: 32.8, v: 7.79 }, 'okuri-left': { h: 14.8, v: 7.79 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 92, paper: 'B5', ori: '横', grid: 'default', size: 12, chars: null, lines: null,
+            margin: { top: '狭い', bottom: '広い', left: '標準', right: '広い' },
+            charPt: 12, linePt: null, lineMul: 1, lineExact: null, adv: 12,
+            KAERI: { right: 6.7, down: 4.65 },
+            BOX: { kaeriten: { h: 6.7, v: 4.65 }, okuri: { h: 25.7, v: 7.65 }, 'okuri-left': { h: 7.7, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 93, paper: 'A4', ori: '横', grid: 'linesAndChars', size: 10.5, chars: 60, lines: 30,
+            margin: { top: '広い', bottom: '狭い', left: '標準', right: '狭い' },
+            charPt: 7.43, linePt: 24.05, lineMul: 1, lineExact: null, adv: 14.86,
+            KAERI: { right: 9.28, down: 6.83 },
+            BOX: { kaeriten: { h: 9.28, v: 6.83 }, okuri: { h: 26.77, v: 9.83 }, 'okuri-left': { h: 10.28, v: 9.83 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 94, paper: 'B5', ori: '縦', grid: 'linesAndChars', size: 10.5, chars: 50, lines: 30,
+            margin: { top: '狭い', bottom: '広い', left: '広い', right: '標準' },
+            charPt: 11.58, linePt: 10.6, lineMul: 1, lineExact: null, adv: 11.58,
+            KAERI: { right: 7.85, down: 5.19 },
+            BOX: { kaeriten: { h: 7.85, v: 5.19 }, okuri: { h: 25.35, v: 8.19 }, 'okuri-left': { h: 8.85, v: 8.19 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 95, paper: 'A4', ori: '横', grid: 'linesAndChars', size: 12, chars: 20, lines: 10,
+            margin: { top: '標準', bottom: '狭い', left: '狭い', right: '広い' },
+            charPt: 23, linePt: 69.25, lineMul: 1, lineExact: null, adv: 23,
+            KAERI: { right: 31.12, down: 10.15 },
+            BOX: { kaeriten: { h: 31.12, v: 10.15 }, okuri: { h: 50.12, v: 13.15 }, 'okuri-left': { h: 32.12, v: 13.15 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -15, okuri: 7, 'okuri-left': -10 } },
+            { no: 96, paper: 'A4', ori: '縦', grid: 'snapToChars', size: 10.5, chars: 20, lines: 10,
+            margin: { top: '狭い', bottom: '標準', left: '広い', right: '広い' },
+            charPt: 36.04, linePt: 36.85, lineMul: 1, lineExact: null, adv: 36.04,
+            KAERI: { right: 15.68, down: 17.42 },
+            BOX: { kaeriten: { h: 15.68, v: 17.42 }, okuri: { h: 33.17, v: 20.42 }, 'okuri-left': { h: 16.68, v: 20.42 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -14.25, okuri: 6.25, 'okuri-left': -9.25 } },
+            { no: 97, paper: 'A4', ori: '横', grid: 'linesAndChars', size: 16, chars: 25, lines: 20,
+            margin: { top: '広い', bottom: '標準', left: '標準', right: '標準' },
+            charPt: 15.87, linePt: 33.6, lineMul: 1, lineExact: null, adv: 15.87,
+            KAERI: { right: 11.3, down: 4.59 },
+            BOX: { kaeriten: { h: 11.3, v: 4.59 }, okuri: { h: 34.3, v: 7.59 }, 'okuri-left': { h: 12.3, v: 7.59 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 98, paper: 'B5', ori: '横', grid: 'lines', size: 14, chars: null, lines: 20,
+            margin: { top: '広い', bottom: '標準', left: '狭い', right: '狭い' },
+            charPt: 14, linePt: 32.85, lineMul: 1, lineExact: null, adv: 14,
+            KAERI: { right: 11.93, down: 4.65 },
+            BOX: { kaeriten: { h: 11.93, v: 4.65 }, okuri: { h: 32.92, v: 7.65 }, 'okuri-left': { h: 12.93, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -16, okuri: 8, 'okuri-left': -11 } },
+            { no: 99, paper: 'A4', ori: '横', grid: 'linesAndChars', size: 16, chars: 12, lines: 20,
+            margin: { top: '狭い', bottom: '広い', left: '狭い', right: '狭い' },
+            charPt: 37.16, linePt: 38.5, lineMul: 1, lineExact: null, adv: 37.16,
+            KAERI: { right: 13.75, down: 15.23 },
+            BOX: { kaeriten: { h: 13.75, v: 15.23 }, okuri: { h: 36.75, v: 18.23 }, 'okuri-left': { h: 14.75, v: 18.23 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+            { no: 100, paper: 'B5', ori: '縦', grid: 'default', size: 16, chars: null, lines: null,
+            margin: { top: '標準', bottom: '狭い', left: '広い', right: '狭い' },
+            charPt: 16, linePt: null, lineMul: 1, lineExact: null, adv: 16,
+            KAERI: { right: 8.1, down: 4.65 },
+            BOX: { kaeriten: { h: 8.1, v: 4.65 }, okuri: { h: 31.1, v: 7.65 }, 'okuri-left': { h: 9.1, v: 7.65 } },
+            KAERI_VIEW: { top: 3 },
+            BOX_VIEW: { kaeriten: -17, okuri: 9, 'okuri-left': -12 } },
+        ];
         const page = document.getElementById('page');
         const fileInput = document.getElementById('fileInput');
         const msg = document.getElementById('msg');
@@ -34,10 +904,25 @@
         const dlgChars = document.getElementById('dlgChars');
         const dlgButtons = document.getElementById('dlgButtons');
         const dlgReading = document.getElementById('dlgReading');
+        const dlgOkuri = document.getElementById('dlgOkuri');
+        const dlgLeft = document.getElementById('dlgLeft');
+                const dlgShift = document.getElementById('dlgShift');
+        // 送り仮名を 1pt ずつ上下に動かす（下書きだけ）
+        document.getElementById('dlgUp').onclick   = () => { SEL.shift[SEL.cur] -= 1; drawDialog(); };
+        document.getElementById('dlgDown').onclick = () => { SEL.shift[SEL.cur] += 1; drawDialog(); };
         const isLatin = c => /[!-~]/.test(c);
         const mm = tw =>    tw ? Math.round(Number(tw) / 56.6929) : null;    // twip → mm
         const KAERI = { right: 9, down: 6, box: 12, font: 6 };// 返り点の箱の位置と大きさ（pt）。あとで変えたくなったらここだけ直す
-        const KAERI_VIEW = { left: -10, top: 4 };
+        const KAERI_VIEW = { left: -10, top: 3 };
+        const BOX = {
+            kaeriten:     { h: 9,  v: 6, w: 12 },   // 返り点：字の左下
+            okuri:        { h: 32, v: 9, w: 8 },    // 送り仮名：字の右下
+            'okuri-left': { h: 10,  v: 9, w: 8 },    // 再読文字の2回目の送り仮名：字の左
+        };
+        const KINDS = Object.keys(BOX);  
+        const BOX_VIEW = { kaeriten: -17, okuri: 9, 'okuri-left': -12 };
+        const SAIDOKU = { 未: ['ダ', 'ズ'], 将: ['ニ', 'ス'], 且: ['ニ', 'ス'], 当: ['ニ', 'シ'], 応: ['ニ', 'シ'],
+                  宜: ['シク', 'シ'], 須: ['ラク', 'シ'], 猶: ['ホ', 'シ'], 盍: ['ゾ', 'ル'], 蓋: ['ゾ', 'ル'] };
         const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
         const WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
         const A  = 'http://schemas.openxmlformats.org/drawingml/2006/main';
@@ -50,6 +935,7 @@
         let DOC = null ;
         let CTX = null;
         let PARAS = [];
+        let ADJ = { kaeriten: { h: 0, v: 0 }, okuri: { h: 0, v: 0 }, 'okuri-left': { h: 0, v: 0 } };
         let FILE_NAME = '';
         let SEL = null;
 
@@ -220,23 +1106,113 @@
             const el = settings.getElementsByTagNameNS(W, 'characterSpacingControl')[0];
             return attr(el, 'val') || 'doNotCompress';   // 書かれていなければ「詰めない」
         }
+        // その字の大きさ（pt）：その字が入っている run の w:sz を見る
+        function sizeAt(para, i) {
+            const m = para.map[i];                                          // { t: その字の w:t, pos: 何文字目 }
+            const sz = m && child(child(m.t.parentNode, 'rPr'), 'sz');      // w:t → 親の w:r → w:rPr → w:sz
+            return sz ? Number(attr(sz, 'val')) / 2 : para.sizePt;          // 半ポイント単位なので2で割る
+        }
+        // その字が縦に使う長さ（pt）
+        function advOf(sizePt, s) {
+            const grid = s.gridType === 'linesAndChars' || s.gridType === 'snapToChars';
+            if (!grid) return sizePt;                                       // マス目なし：字の大きさそのまま
+            const cells = Math.max(1, Math.ceil(sizePt / s.charPt - 0.01)); // マス目いくつ分か
+            return s.charPt * cells;
+        }
+        // 送り仮名の箱の高さ（pt）と、上からの位置（pt）
+        // function okuriBox(kind, text, pitch) {
+        //     const h = KAERI.font * text.length + 1;             // 1文字6pt × 文字数
+        //     const v = kind === 'okuri' ? Math.min(BOX.okuri.v, pitch - h)   // 右：ふつうは下9から
+        //                             : BOX['okuri-left'].v - h;            // 左：返り点のすぐ上で終わる
+        //     return { h, v };
+        // }
+        // 用紙の名前（pt で比べる。少しの違いは許す）
+        function paperOf(s) {
+            const a = Math.min(s.width, s.height), b = Math.max(s.width, s.height);
+            if (Math.abs(a - 595.3) < 3 && Math.abs(b - 841.9) < 3) return 'A4';
+            if (Math.abs(a - 515.9) < 3 && Math.abs(b - 728.6) < 3) return 'B5';
+            return 'その他';
+        }
+        // 余白の段階：狭い 36pt・標準（上 99.25pt／ほか 85.05pt）・広い 113.4pt のうち、いちばん近いもの
+        function marginOf(val, side) {
+            const std = side === 'top' ? 99.25 : 85.05;
+            const lv = [['狭い', 36], ['標準', std], ['広い', 113.4]];
+            return lv.reduce((a, b) => Math.abs(b[1] - val) < Math.abs(a[1] - val) ? b : a)[0];
+        }
+        // いちばん近いパターンを選ぶ（点数が小さいほど近い）
+        function findPreset(s, sizePt, lineSp) {
+            const paper = paperOf(s), ori = s.width > s.height ? '横' : '縦';
+            const grid = s.gridType;
+            const useChars = grid === 'linesAndChars' || grid === 'snapToChars';
+            let best = null, bestScore = Infinity;
+            for (const P of PRESETS) {
+                let score = 0;
+                if (P.grid !== grid) score += 1000;                                   // マス目の種類
+                score += Math.abs(P.size - sizePt) * 50;                              // 字の大きさ
+                if (grid !== 'default' && P.linePt) score += Math.abs(P.linePt - s.linePt) * 30;   // 行送り（横の位置を大きく左右する）
+                if (useChars) score += Math.abs(P.charPt - s.charPt) * 10;            // 字送り（縦の位置に少し効く）
+                score += Math.abs(P.lineMul - lineSp.mul) * 100;                       // 行間（倍数）
+                if ((P.lineExact || 0) !== (lineSp.exact || 0)) score += 100;         // 行間（固定値）
+                if (P.paper !== paper) score += 2;
+                if (P.ori !== ori) score += 2;
+                for (const side of ['top', 'bottom', 'left', 'right'])
+                    if (P.margin[side] !== marginOf(s[side], side)) score += 1;
+                if (score < bestScore) { bestScore = score; best = P; }
+            }
+            return best;
+        }
+        // その字に使うパターン（段落の中で字の大きさが違うこともあるので、字ごとに選ぶ）
+        const presetAt = (para, i) => findPreset(para.s, sizeAt(para, i), para.lineSp);
 
-                // 返り点 mark を入れた「浮かせた箱」の run を、XML の文字列で作る
-        function kaeriRunXML(mark, id, fontXML) {
+        // 送り仮名の箱の高さ（pt）と、上からの位置（pt）
+        function okuriBox(kind, text, P) {
+            const h = KAERI.font * text.length + 1;
+            const v = kind === 'okuri' ? Math.min(P.BOX.okuri.v, P.adv - h)
+                                    : P.BOX['okuri-left'].v - h;
+            return { h, v };
+        }
+
+        function boxRunXML(kind, mark, id, fontXML, p, shift = 0, before = false, first = false) {
+            const dv = (before && !first) ? p.adv : 0;                     // 字の前に置くときは、1字分下げる
+            const title = before ? 'before' : '';              // 字の前に置いた印
+            const adj = ADJ[kind];
+            if (kind === 'kaeriten') return kaeriRunXML(mark, id, fontXML, dv, title, p);   // 返り点は今までどおり
+            const EMU = 12700;
+            const b = BOX[kind], { h } = okuriBox(kind, mark, p);
+            const cx = b.w * EMU, cy = Math.round(h * EMU);
+            const v = okuriBox(kind, mark, p).v + shift + dv;
+            return `<w:r xmlns:w="${W}" xmlns:wp="${WP}" xmlns:a="${A}" xmlns:wps="${WPS}" xmlns:mc="${MC}">
+        <mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>
+        <wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${251660000 + id}" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1">
+        <wp:simplePos x="0" y="0"/>
+        <wp:positionH relativeFrom="character"><wp:posOffset>${Math.round((p.BOX[kind].h + adj.h) * EMU)}</wp:posOffset></wp:positionH>
+        <wp:positionV relativeFrom="line"><wp:posOffset>${Math.round((v + adj.v) * EMU)}</wp:posOffset></wp:positionV>
+        <wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>
+        <wp:docPr id="${id}" name="${kind} ${id} adj=${adj.h},${adj.v}" descr="${kind}" title="${title}"/><wp:cNvGraphicFramePr/>
+        <a:graphic><a:graphicData uri="${WPS}"><wps:wsp><wps:cNvSpPr txBox="1"/>
+        <wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></wps:spPr>
+        <wps:txbx><w:txbxContent><w:p><w:pPr><w:snapToGrid w:val="0"/><w:spacing w:line="240" w:lineRule="auto"/><w:jc w:val="left"/></w:pPr>
+        <w:r><w:rPr>${fontXML}<w:snapToGrid w:val="0"/><w:sz w:val="${KAERI.font * 2}"/></w:rPr><w:t>${mark}</w:t></w:r></w:p></w:txbxContent></wps:txbx>
+        <wps:bodyPr rot="0" vert="eaVert" wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${kind === 'okuri' ? 't' : 'b'}" anchorCtr="0"><a:noAutofit/></wps:bodyPr>
+        </wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent></w:r>`
+                .replace(/>\s+</g, '><');
+        }
+        // 返り点 mark を入れた「浮かせた箱」の run を、XML の文字列で作る
+        function kaeriRunXML(mark, id, fontXML, dv=0, title = '', P) {
             const EMU = 12700;                        // 1pt = 12700 EMU
             const e = KAERI.box * EMU;                // 箱の大きさ
             return `<w:r xmlns:w="${W}" xmlns:wp="${WP}" xmlns:a="${A}" xmlns:wps="${WPS}" xmlns:mc="${MC}">
         <mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>
         <wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${251660000 + id}" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1">
         <wp:simplePos x="0" y="0"/>
-        <wp:positionH relativeFrom="character"><wp:posOffset>${KAERI.right * EMU}</wp:posOffset></wp:positionH>
-        <wp:positionV relativeFrom="line"><wp:posOffset>${KAERI.down * EMU}</wp:posOffset></wp:positionV>
+        <wp:positionH relativeFrom="character"><wp:posOffset>${Math.round((P.KAERI.right + ADJ.kaeriten.h) * EMU)}</wp:posOffset></wp:positionH>
+        <wp:positionV relativeFrom="line"><wp:posOffset>${Math.round((P.KAERI.down + ADJ.kaeriten.v + dv) * EMU)}</wp:posOffset></wp:positionV>
         <wp:extent cx="${e}" cy="${e}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>
-        <wp:docPr id="${id}" name="返り点 ${id}" descr="kaeriten"/><wp:cNvGraphicFramePr/>
+        <wp:docPr id="${id}" name="返り点 ${id} adj=${ADJ.kaeriten.h},${ADJ.kaeriten.v}" descr="kaeriten" title="${title}"/><wp:cNvGraphicFramePr/>
         <a:graphic><a:graphicData uri="${WPS}"><wps:wsp><wps:cNvSpPr txBox="1"/>
         <wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${e}" cy="${e}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></wps:spPr>
         <wps:txbx><w:txbxContent><w:p><w:pPr><w:snapToGrid w:val="0"/><w:spacing w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>
-        <w:r><w:rPr>${fontXML}<w:sz w:val="${KAERI.font * 2}"/></w:rPr><w:t>${mark}</w:t></w:r></w:p></w:txbxContent></wps:txbx>
+        <w:r><w:rPr>${fontXML}<w:snapToGrid w:val="0"/><w:sz w:val="${KAERI.font * 2}"/></w:rPr><w:t>${mark}</w:t></w:r></w:p></w:txbxContent></wps:txbx>
         <wps:bodyPr rot="0" vert="eaVert" wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr" anchorCtr="0"><a:noAutofit/></wps:bodyPr>
         </wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent></w:r>`
                 .replace(/>\s+</g, '><');             // 見やすさのための改行を消す
@@ -244,35 +1220,57 @@
 
         // 範囲の字と、今付いている返り点を下書きにして、モーダルを開く
         function openDialog(para, start, end) {
-            const marks = [];
-            for (let i = start; i <= end; i++) {
-                const m = para.marks.find(m => m.at === i);
-                marks.push(m ? m.text : '');
+            const draft = {};
+            for (const kind of KINDS) {                       // 種類ごとに、今付いている文字を集める
+                draft[kind] = [];
+                for (let i = start; i <= end; i++) {
+                    const m = para.marks.find(m => m.at === i && m.kind === kind);
+                    draft[kind].push(m ? m.text : '');
+                }
             }
-            SEL = { para, start, marks, cur: 0 };
+            // 再読文字で、まだ送り仮名がなければ、ふつうの送り仮名を入れておく
+            draft.okuri.forEach((o, k) => {
+                const sd = SAIDOKU[para.text[start + k]];
+                if (sd && !o && !draft['okuri-left'][k]) { draft.okuri[k] = sd[0]; draft['okuri-left'][k] = sd[1]; }
+            });
+            const shift = [];
+            for(let i = start; i <= end; i++){
+                const m = para.marks.find(m => m.at === i && m.kind === 'okuri');
+                shift.push(m ? m.shift : 0);
+
+            }
+            SEL = { para, start, marks: draft.kaeriten, okuri: draft.okuri, left: draft['okuri-left'], shift, cur: 0 };
             drawDialog();
             dlg.showModal();
         }
 
         // モーダルの中身を、下書きに合わせて描き直す
         function drawDialog() {
-            const { para, start, marks } = SEL;
+            const { para, start, marks, okuri, left } = SEL;          // ← okuri, left を足す
             dlgChars.innerHTML = '';
             marks.forEach((mk, k) => {
                 const sp = document.createElement('span');
                 sp.textContent = para.text[start + k] === '\n' ? '' : para.text[start + k];
                 if (k === SEL.cur) sp.className = 'cur';
-                if (mk) {
+                // ↓ if (mk) {…} を入れ替え：返り点・送り仮名・左の送り仮名を並べて出す
+                for (const [cls, t] of [['mk', mk], ['ok', okuri[k]], ['ol', left[k]]]) {
+                    if (!t) continue;
                     const ms = document.createElement('span');
-                    ms.className = 'mk';
-                    ms.textContent = mk;
+                    ms.className = cls;
+                    ms.textContent = t;
+                    if (cls === 'ok' && SEL.shift[k]) ms.style.marginTop = (SEL.shift[k] * 2) + 'px';
                     sp.append(ms);
                 }
-                sp.onclick = () => { SEL.cur = k; drawDialog(); };       // 字をクリックで選ぶ
+                sp.onclick = () => { SEL.cur = k; drawDialog(); };
                 dlgChars.append(sp);
             });
-            const order = readingOrder(marks);
-            dlgReading.textContent = order.map(k => para.text[start + k]).join('');
+            // ↓ 最後の2行を入れ替え
+            dlgShift.textContent = SEL.shift[SEL.cur] + 'pt';
+            dlgOkuri.value = okuri[SEL.cur];
+            dlgLeft.value = left[SEL.cur];
+            const order = readingOrder(marks, left.map(Boolean));
+            dlgReading.textContent = order.map(o =>
+                o.again ? left[o.k] : para.text[start + o.k] + okuri[o.k]).join('');
         }
 
         // w:t の at 文字目から後ろを、新しい run に移す。新しい run の w:t を返す
@@ -299,7 +1297,7 @@
         }
 
         // marks[k] は k 文字目の返り点。読む順の番号の配列を返す
-        function readingOrder(marks) {
+        function readingOrder(marks, twice = []) {
             const n = marks.length, P = marks.map(parseMark);
             const done = new Array(n).fill(false), order = [];
             const hold = GROUPS.map(() => []);                  // 一・上 などを待っている字
@@ -307,7 +1305,7 @@
             function read(k) {
                 if (done[k]) return;
                 done[k] = true;
-                order.push(k);
+                order.push(twice[k] ? { k, again: true } : { k }); 
                 const m = P[k];
                 if (m.rank === 0) {                             // 一・上・甲・天 を読んだ → 待っていた二・三… を順に読む
                     const h = hold[m.g].sort((a, b) => P[a].rank - P[b].rank);
@@ -319,15 +1317,14 @@
 
             for (let k = 0; k < n; k++) {
                 const m = P[k];
+                if (twice[k]) order.push({ k });   
                 if (m.re) continue;                             // レ・一レ：すぐ下の字を読むまで待つ
                 if (m.rank > 0) { hold[m.g].push(k); continue; } // 二・三・下 など：一・上 を待つ
                 read(k);
             }
-            for (let k = 0; k < n; k++) if (!done[k]) order.push(k);   // 付け方がおかしくて残った字
+            for (let k = 0; k < n; k++) if (!done[k]) order.push({ k });   // 付け方がおかしくて残った字
             return order;
         }
-
-
 
         // 文書の中で使われている図の番号（docPr の id）の、次の番号
         function nextDocPrId() {
@@ -337,29 +1334,61 @@
         }
 
         // para の i 文字目の字の後ろに、返り点 mark を差し込む
-        function insertMark(para, i, mark) {
+        function insertMark(para, i, mark, kind = 'kaeriten', shift = 0) {
             const m = para.map[i];
             if (!m) return;
-            const { t, pos } = m;
+            let { t, pos } = m;
             // 親の字の後ろで run を切る（親の字が w:t の最後の字なら切らなくてよい）
-            if (pos < t.textContent.length - 1) cutRun(t, pos + 1);
-            const r = t.parentNode;
+            // if (pos < t.textContent.length - 1) cutRun(t, pos + 1);
+            const r0 = t.parentNode;
+            const firstContent = [...r0.children].find(c => c.localName !== 'rPr');
+
+            if(pos > 0 || firstContent !== t) {
+                const nt = cutRun(t,pos);
+                for (let j = i; j < para.map.length; j++){
+                    const e = para.map[j];
+                    if(e && e.t === t && e.pos >= pos){
+                        if (e && e.t === t) para.map[j] = { t: nt, pos: e.pos - pos };                
+                    };
+                }
+                t = nt;
+            }
+            // const adv = advOf(sizeAt(para, i), para.s);
+            // const xml = boxRunXML(kind, mark, nextDocPrId(), fontXML, adv, shift, true, i === 0);
+            const r = t.parentNode; 
             // 返り点のフォントは、親の字と同じにする
             const rf = child(child(r, 'rPr'), 'rFonts');
             const fontXML = rf ? new XMLSerializer().serializeToString(rf) : '';
+            const P = presetAt(para, i);                                   // この字に使うパターン
+            const xml = boxRunXML(kind, mark, nextDocPrId(), fontXML, P, shift, true, i === 0);
             // 文字列の XML を要素にして、親の字の run のすぐ後ろに入れる
-            const xml = kaeriRunXML(mark, nextDocPrId(), fontXML);
+            // const xml = kaeriRunXML(mark, nextDocPrId(), fontXML);
+
             const node = new DOMParser().parseFromString(xml, 'application/xml').documentElement;
-            r.after(DOC.importNode(node, true));
-        }
+            r.before(DOC.importNode(node, true));
+        };
+
         // 返り点の文字を書き換える
-        function editMark(m, mark) {
-            // 箱の中身は、新旧の Word 用に2か所あることがあるので、全部書き換える
-            for (const box of m.run.getElementsByTagNameNS(W, 'txbxContent')) {
-                const ts = [...box.getElementsByTagNameNS(W, 't')];
-                ts[0].textContent = mark;                 // 1つ目の w:t を新しい返り点にする
-                ts.slice(1).forEach(t => t.remove());     // 2つ目以降があれば消す
-            }
+        // function editMark(m, mark) {
+        //     // 箱の中身は、新旧の Word 用に2か所あることがあるので、全部書き換える
+        //     for (const box of m.run.getElementsByTagNameNS(W, 'txbxContent')) {
+        //         const ts = [...box.getElementsByTagNameNS(W, 't')];
+        //         ts[0].textContent = mark;                 // 1つ目の w:t を新しい返り点にする
+        //         ts.slice(1).forEach(t => t.remove());     // 2つ目以降があれば消す
+        //     }
+        // }
+        function editMark(m, mark, para,shift = 0) {
+            const rf = m.run.getElementsByTagNameNS(W, 'rFonts')[0];
+            const fontXML = rf ? new XMLSerializer().serializeToString(rf) : '';
+            const pr = m.run.getElementsByTagNameNS(WP, 'docPr')[0];
+            const id = Number(pr.getAttribute('id'));
+            const before = pr.getAttribute('title') === 'before';    // 古い箱が前に置いてあったか
+            const P = presetAt(para, m.at);
+            const xml = boxRunXML(m.kind, mark, id, fontXML, P, shift, before, m.at === 0);
+            // const adv = advOf(sizeAt(para, m.at), para.s);
+            // const xml = boxRunXML(m.kind, mark, id, fontXML, adv, shift, before, m.at === 0);
+            const node = new DOMParser().parseFromString(xml, 'application/xml').documentElement;
+            m.run.replaceWith(DOC.importNode(node, true));
         }
 
         // 返り点を消す（返り点の run を丸ごと取り除く）
@@ -457,7 +1486,9 @@
                 // 字送り（1字の幅）と行送り（1行の幅）
             const charSpace = attr(grid, 'charSpace');
             const linePitch = attr(grid, 'linePitch');
-            s.charPt = charSpace !== null ? basePt + Number(charSpace) / 4096 : basePt;
+            s.gridType = attr(grid, 'type') || 'default';                        // マス目の種類
+            const useChars = s.gridType === 'linesAndChars' || s.gridType === 'snapToChars';
+            s.charPt = (useChars && charSpace !== null) ? basePt + Number(charSpace) / 4096 : basePt;
             s.linePt = linePitch !== null ? pt(Number(linePitch)) : basePt * 1.5;
                 // 縦書きは「上から下」が1行、横書きは「左から右」が1行
             const lineLen = s.vertical ? s.height - s.top - s.bottom : s.width - s.left - s.right;
@@ -470,11 +1501,13 @@
  
         // 段落の中のテキストだけでなく、字下げや行揃え、フォントサイズの情報も取り出す関数
         function text_take(p,s){
+            
             let text = '';
             const tcy = [];
             const images = [];
             const map = [];
             const marks = [];
+
 
             const inTextBox = el => {
                 for (let e = el.parentNode;e; e = e.parentNode) if (e.localName === 'txbxContent') return true;
@@ -497,10 +1530,31 @@
                     }else if (c.localName === 'AlternateContent') {      
                         // 返り点の箱か？（insertMark で付けた目印 descr="kaeriten" を見る）
                         const pr = c.getElementsByTagNameNS(WP, 'docPr')[0];
-                        if (pr && pr.getAttribute('descr') === 'kaeriten') {
+                        const kind = pr && pr.getAttribute('descr');
+                        if (KINDS.includes(kind)) {
+                            // const before = pr.getAttribute('title') === 'before';
+                            // const at = text.length + rt.length - (before ? 0 : 1);
+                            // const box = c.getElementsByTagNameNS(W, 'txbxContent')[0];
+                            // const mt = [...box.getElementsByTagNameNS(W, 't')].map(t => t.textContent).join('');
+                            // let shift = 0;
+                            // if (kind === 'okuri') {
+                            //     const po = c.getElementsByTagNameNS(WP, 'positionV')[0];
+                            //     const off = po && po.getElementsByTagNameNS(WP, 'posOffset')[0];
+                            //     if (off) shift = Math.round(Number(off.textContent) / 12700
+                            //         - okuriBox(kind, mt, s.charPt).v - (before && at > 0 ? s.charPt : 0));
+                            // }
+                            // marks.push({ at, kind, text: mt, run: r, shift });    
+                            // marks.push({ at: text.length + rt.length - 1, kind, text: mt, run: r });
+                            const before = pr.getAttribute('title') === 'before';
+                            const at = text.length + rt.length - (before ? 0 : 1);
                             const box = c.getElementsByTagNameNS(W, 'txbxContent')[0];
                             const mt = [...box.getElementsByTagNameNS(W, 't')].map(t => t.textContent).join('');
-                            marks.push({ at: text.length + rt.length - 1, text: mt, run: r });
+                            const po = c.getElementsByTagNameNS(WP, 'positionV')[0];
+                            const off = po && po.getElementsByTagNameNS(WP, 'posOffset')[0];
+                            const am = /adj=(-?[\d.]+),(-?[\d.]+)/.exec(pr.getAttribute('name') || '');  // ②で使う（2-K）
+                            const adj = am ? { h: Number(am[1]), v: Number(am[2]) } : { h: 0, v: 0 };
+                            marks.push({ at, kind, text: mt, run: r, before, adj,
+                                        posV: off ? Number(off.textContent) / 12700 : null, shift: 0 });
                         }
                     }
                 }
@@ -536,6 +1590,7 @@
             if (hang && byChars) {
                 left = hang + left;
             }
+            
             //hangingcharsはぶら下げの字下げだから一行目の場合は字上げ1700
             //firstlinecharsは一行目の字下げ
             const first = chars('firstLineChars', 'firstLine') - chars('hangingChars', 'hanging');
@@ -543,12 +1598,22 @@
             const pageBreak = [...p.getElementsByTagNameNS(W, 'br')].some(b => attr(b, 'type') === 'page');
             const breakBefore = !!child(pPr, 'pageBreakBefore');
             // const run = [...p.getElementsByTagNameNS(W, 'r')].find(r => (r.textContent || '').trim());
-            const run = [...p.getElementsByTagNameNS(W, 'r')].find(r => !inTextBox(r) && (r.textContent || '').trim());
+            const run = [...p.getElementsByTagNameNS(W, 'r')].find(r => !inTextBox(r) && [...r.children].some(c => c.localName === 't' && c.textContent.trim()));
             const sz = run && child(child(run, 'rPr'), 'sz');
             const sizePt = sz ? Number(attr(sz, 'val')) / 2 : s.fontPt;
             const font = fontFromRFonts(child(child(run, 'rPr'), 'rFonts'), THEME) || s.font;
             const latinFont = latinFontFromRFonts(child(child(run, 'rPr'), 'rFonts'), THEME) || font;
-            return { text, left, first, jc, pageBreak, breakBefore, sizePt, font, tcy, images, latinFont, map, marks, el: p };
+            const spc = child(pPr, 'spacing');                                  // 行間の設定
+            const lineVal = attr(spc, 'line'), rule = attr(spc, 'lineRule');
+            const lineSp = { mul: (lineVal && (!rule || rule === 'auto')) ? Number(lineVal) / 240 : 1,
+                            exact: (lineVal && rule === 'exact') ? pt(Number(lineVal)) : null };
+            const para = { text, left, first, jc, pageBreak, breakBefore, sizePt, font, tcy, images, latinFont, map, marks, el: p, pitch: s.charPt, s, lineSp };
+            for (const m of marks) {
+                if (m.kind !== 'okuri' || m.posV === null) continue;
+                const P = presetAt(para, m.at);
+                m.shift = Math.round(m.posV - okuriBox(m.kind, m.text, P).v - m.adj.v - (m.before && m.at > 0 ? P.adv : 0));
+            }
+            return para;
         }
         
         //段落の文章を行ごとに分割
@@ -697,13 +1762,17 @@
                             // d.append(sp);
                         }
                         for(const m of para.marks.filter(m => m.at === off + i)){
+                            const P = presetAt(para, m.at);
                             sp.style.position = 'relative';           // 返り点の位置の基準にする
                             const ms = document.createElement('span');
                             ms.textContent = m.text;
+                            ms.style.textIndent = '0';
+                            if(m.kind === 'kaeriten'){
                             Object.assign(ms.style, {
                                 position: 'absolute',                  // 字の並びに影響しない
-                                left: KAERI_VIEW.left + 'pt',
-                                top: KAERI_VIEW.top + 'pt',
+                                left: `calc(50% + ${P.BOX_VIEW.kaeriten + m.adj.h}pt)`, 
+                                // left: KAERI_VIEW.left + 'pt',
+                                top: (P.KAERI_VIEW.top + m.adj.v) + 'pt',
                                 width: KAERI.box + 'pt',
                                 height: KAERI.box + 'pt',
                                 lineHeight: KAERI.box + 'pt',
@@ -711,6 +1780,18 @@
                                 letterSpacing: '0',
                                 textAlign: 'center',
                             });
+                        } else {
+                            const { v } = okuriBox(m.kind, m.text, P );
+                                Object.assign(ms.style, {
+                                position: 'absolute',
+                                left: `calc(50% + ${P.BOX_VIEW[m.kind] + m.adj.h}pt)`, 
+                                top: (v + (m.shift || 0) + m.adj.v) + 'pt',
+                                lineHeight: '1',
+                                fontSize: KAERI.font + 'pt',
+                                letterSpacing: '0',
+                                whiteSpace: 'nowrap',
+                            });
+                        }
                             sp.append(ms);
                         }
                         
@@ -899,6 +1980,8 @@
             const compress = readCompress(settings);
             console.log('鍵括弧と句読点を詰めてるやついる？', compress);
 
+            
+
 
             // 全部のセクションを取り出して並べていく
 
@@ -925,22 +2008,81 @@
             DOC = doc;
             FILE_NAME = file.name;
             CTX = { basePt, baseFont, compress};
+            
+            ADJ = { kaeriten: { h: 0, v: 0 }, okuri: { h: 0, v: 0 }, 'okuri-left': { h: 0, v: 0 } };   // いったん0に戻す
             render();
+            for (const para of PARAS) for (const m of para.marks) ADJ[m.kind] = { ...m.adj };          // 箱の名前から読む
+            drawAdjBar();
+            
         };
                 // 保存ボタン（クロード作成）
         document.getElementById('saveBtn').onclick = () => {
-            if (!DOC) return;                                      // まだ読み込んでいなければ何もしない
-            // DOC（XML の DOM）を文字列に戻す。先頭の <?xml ...?> は付け直す
+            if (!DOC) return;
             let xml = new XMLSerializer().serializeToString(DOC).replace(/^<\?xml[^>]*\?>\s*/, '');
             xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + xml;
-            const data = new TextEncoder().encode(xml);            // 文字列 → バイト
-            // document.xml だけ差し替えて、ほかのファイルはそのまま
+            const data = new TextEncoder().encode(xml);
             const out = FILES.map(f => f.name === 'word/document.xml' ? { name: f.name, data } : f);
-            const a = document.createElement('a');                 // ダウンロード用のリンクを作ってクリック
+            const a = document.createElement('a');
             a.href = URL.createObjectURL(zip(out));
             a.download = FILE_NAME.replace(/\.docx$/i, '') + '_返り点.docx';
             a.click();
         };
+
+        document.getElementById('dlgApply').onclick = () => {
+            const { para, start, marks, okuri, left, shift } = SEL;
+            const draft = { kaeriten: marks, okuri, 'okuri-left': left };
+            
+            for (let k = marks.length - 1; k >= 0; k--) {
+                const i = start + k;
+                for (const kind of KINDS) {
+                    const mk = draft[kind][k];
+                    const sh = kind === 'okuri' ? shift[k] : 0;
+                    const old = para.marks.find(m => m.at === i && m.kind === kind);
+                    if (old && !mk) removeMark(old);
+                    else if (old && (mk !== old.text || sh !== old.shift)) editMark(old, mk, para, sh);
+                    else if (!old && mk && para.map[i]) insertMark(para, i, mk, kind, sh);
+                }
+            }
+            dlg.close();
+            window.getSelection().removeAllRanges();
+            render();
+        };
+        const ADJ_NAMES = { kaeriten: '返り点', okuri: '送り仮名', 'okuri-left': '左の送り仮名' };
+
+        // 画面の上の調整ボタンを作り直す
+        function drawAdjBar() {
+            const bar = document.getElementById('adjBar');
+            bar.innerHTML = '';
+            for (const kind of KINDS) {                          // 返り点・送り仮名・左の送り仮名の3つ
+                const box = document.createElement('span');
+                box.textContent = ADJ_NAMES[kind] + ' ';
+                for (const [label, axis, d] of [['←', 'h', -1], ['→', 'h', 1], ['↑', 'v', -1], ['↓', 'v', 1]]) {
+                    const b = document.createElement('button');
+                    b.textContent = label;
+                    b.onclick = () => moveAll(kind, axis, d);    // 押したら、その種類を全部動かす
+                    box.append(b);
+                }
+                box.append(` 横${ADJ[kind].h} 縦${ADJ[kind].v}pt　`);
+                bar.append(box);
+
+            }
+                const used = new Set(PARAS.filter(p => p.text.trim()).map(p => presetAt(p, 0).no));
+                const info = document.createElement('div');
+                info.textContent = '使っているパターン：No.' + [...used].sort((a, b) => a - b).join(', ');
+                bar.append(info);
+        }
+
+        // その種類の記号を、文書全体で d pt 動かす
+        function moveAll(kind, axis, d) {
+            if (!DOC) return;
+            ADJ[kind][axis] += d;                                // ① 調整量を変える
+            for (const para of PARAS)
+                for (const m of para.marks)
+                    if (m.kind === kind) editMark(m, m.text, para, m.shift);   // ② 箱を全部作り直す
+            render();                                            // ③ 画面を描き直す
+            drawAdjBar();                                        // ④ ボタンの横の数字を更新
+        }
+        drawAdjBar();
 
         const spanOf = n => n && (n.nodeType === 1 ? n : n.parentElement).closest('span[data-i]');
         pagesBox.onmouseup = e => {
@@ -958,21 +2100,24 @@
             const i1 = Number(a.dataset.i), i2 = Number(b.dataset.i);
             openDialog(para, Math.min(i1, i2), Math.max(i1, i2));
         };
-        document.getElementById('dlgApply').onclick = () => {
-            const { para, start, marks } = SEL;
-            // 後ろの字から順に処理する（理由は下）
-            for (let k = marks.length - 1; k >= 0; k--) {
-                const i = start + k, mk = marks[k];
-                const old = para.marks.find(m => m.at === i);
-                if (old && !mk) removeMark(old);                        // あった → なくした：消す
-                else if (old && mk !== old.text) editMark(old, mk);     // あった → 変えた：直す
-                else if (!old && mk && para.map[i]) insertMark(para, i, mk);   // なかった → 付けた：付ける
-            }
-            dlg.close();
-            window.getSelection().removeAllRanges();   // 本文の選択を解除
-            render();
-        };
+        // document.getElementById('dlgApply').onclick = () => {
+        //     const { para, start, marks } = SEL;
+        //     // 後ろの字から順に処理する（理由は下）
+        //     for (let k = marks.length - 1; k >= 0; k--) {
+        //         const i = start + k, mk = marks[k];
+        //         const old = para.marks.find(m => m.at === i);
+        //         if (old && !mk) removeMark(old);                        // あった → なくした：消す
+        //         else if (old && mk !== old.text) editMark(old, mk);     // あった → 変えた：直す
+        //         else if (!old && mk && para.map[i]) insertMark(para, i, mk);   // なかった → 付けた：付ける
+        //     }
+        //     dlg.close();
+        //     window.getSelection().removeAllRanges();   // 本文の選択を解除
+        //     render();
+        // };
 
         document.getElementById('dlgCancel').onclick = () => dlg.close();
+        dlgOkuri.oninput = () => { SEL.okuri[SEL.cur] = dlgOkuri.value; drawDialog(); dlgOkuri.focus(); };
+dlgLeft.oninput  = () => { SEL.left[SEL.cur]  = dlgLeft.value;  drawDialog(); dlgLeft.focus(); };
+
     </script>
 </html>
